@@ -45,6 +45,11 @@ const handleLogin = async () => {
     const res = await axios.post('/api/login', form);
     addToastNotifications(res.data.message, 'success');
 
+    // Save the token so Axios sends it in headers when cookies are blocked
+    if (res.data.token) {
+      localStorage.setItem('auth_token', res.data.token);
+    }
+
     authStore.login(res.data.role, res.data.name, res.data.uniquifier);
 
     const backdrops = document.querySelectorAll('.modal-backdrop');
@@ -60,4 +65,5 @@ const handleLogin = async () => {
     isLoading.value = false;
   }
 };
+
 </script>

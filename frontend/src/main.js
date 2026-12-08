@@ -15,6 +15,15 @@ axios.defaults.withCredentials = true;
 
 // Base url
 axios.defaults.baseURL = import.meta.env.VITE_API_BASE_URL;
+
+axios.interceptors.request.use((config) => {
+  const token = localStorage.getItem('auth_token');
+  if (token) {
+    config.headers['Authentication-Token'] = token;
+  }
+  return config;
+});
+
 // ----------------------------------
 
 const app = createApp(App)

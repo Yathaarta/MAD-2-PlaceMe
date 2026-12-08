@@ -15,7 +15,12 @@ celery_app = celery_init_app(app)
 load_dotenv()
 frontend_url = os.environ.get('FRONTEND_URL', 'http://localhost:5173')
 
-CORS(app, supports_credentials=True, origins=[frontend_url])
+CORS(
+    app, 
+    supports_credentials=True, 
+    origins=[frontend_url],
+    allow_headers=["Content-Type", "Authorization", "Authentication-Token"]
+)
 # ------------------------------------------------------------------------------
 
 
@@ -38,13 +43,19 @@ app.config['SESSION_COOKIE_HTTPONLY'] = True
 
 import controllers.config
 
+app.config['SECURITY_TOKEN_AUTHENTICATION_HEADER'] = 'Authentication-Token'
+app.config['WTF_CSRF_ENABLED'] = False
+
 db.init_app(app)
 
 
 user_datastore = SQLAlchemyUserDatastore(db, User, Role)
 security = Security(app, user_datastore)
 
-
+@security.unauthn_handler
+def custom_unauthn_handler(mechanisms, headers=None):
+    return jsonify({"error": "Authentication required. Please log in.", "is_authenticated": False}), 401
+    
 import controllers.routes
 
 

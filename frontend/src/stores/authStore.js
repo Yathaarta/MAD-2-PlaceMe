@@ -17,6 +17,7 @@ export const useAuthStore = defineStore('auth', () => {
   };
 
   const logout = () => {
+    localStorage.removeItem('auth_token'); // Clear token on manual logout / account delete
     isAuthenticated.value = false;
     userRole.value = null;
     userName.value = null;
@@ -31,6 +32,7 @@ export const useAuthStore = defineStore('auth', () => {
       userName.value = res.data.name;
       userUniquifier.value = res.data.uniquifier;
     } catch (error) {
+      localStorage.removeItem('auth_token'); // Clear expired/invalid token if check fails
       isAuthenticated.value = false;
       userRole.value = null;
       userName.value = null;

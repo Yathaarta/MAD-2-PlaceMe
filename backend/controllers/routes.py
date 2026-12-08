@@ -257,9 +257,8 @@ def login():
         if not user.active: 
             return jsonify({"error": "Account disabled or blacklisted by Admin."}), 403
             
-        login_user(user) # creates session cookie
+        login_user(user) # keeps session cookie working for browsers that allow it
         
-        # role based access - determine role and name of user.
         role = user.roles[0].name
         name = "User"
         
@@ -274,7 +273,8 @@ def login():
             "message": "Logged in successfully", 
             "role": role, 
             "name": name, 
-            "uniquifier": user.fs_uniquifier
+            "uniquifier": user.fs_uniquifier,
+            "token": user.get_auth_token()  
         }), 200
         
     return jsonify({"error": "Invalid email or password"}), 401
@@ -290,27 +290,24 @@ def api_logout():
 
 # AUTH STATUS
 @app.route('/api/auth/status', methods=['GET'])
+@auth_required()  # <--- Forces Flask-Security to check Authentication-Token header
 def auth_status():
-    # checking if user is currently logged in
-    if current_user.is_authenticated:
-        role = current_user.roles[0].name
-        name = "User"
+    role = current_user.roles[0].name
+    name = "User"
+    
+    if role == 'student' and current_user.student_profile: 
+        name = current_user.student_profile.full_name
+    elif role == 'company' and current_user.company_profile: 
+        name = current_user.company_profile.name
+    elif role == 'admin': 
+        name = "Admin"
         
-        if role == 'student' and current_user.student_profile: 
-            name = current_user.student_profile.full_name
-        elif role == 'company' and current_user.company_profile: 
-            name = current_user.company_profile.name
-        elif role == 'admin': 
-            name = "Admin"
-            
-        return jsonify({
-            "is_authenticated": True, 
-            "role": role, 
-            "name": name, 
-            "uniquifier": current_user.fs_uniquifier
-        }), 200
-        
-    return jsonify({"is_authenticated": False}), 401
+    return jsonify({
+        "is_authenticated": True, 
+        "role": role, 
+        "name": name, 
+        "uniquifier": current_user.fs_uniquifier
+    }), 200
 
 
 # ----------------- 4. PASSWORD RESET ROUTES -----------------
@@ -372,7 +369,7 @@ def confirm_password_reset():
 # ----------------- 1. ADMIN DASHBOARD -----------------
 
 @app.route('/api/admin/dashboard', methods=['GET'])
-@auth_required('session')
+@auth_required('session', 'token')
 def admin_dashboard():
     if not current_user.has_role('admin'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -405,7 +402,7 @@ def admin_dashboard():
 
 # GET COMPANIES
 @app.route('/api/admin/companies', methods=['GET'])
-@auth_required('session')
+@auth_required('session', 'token')
 def admin_get_companies():
     if not current_user.has_role('admin'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -432,7 +429,7 @@ def admin_get_companies():
 
 # APPROVE COMPANY
 @app.route('/api/admin/companies/<int:company_id>/approve', methods=['PUT'])
-@auth_required('session')
+@auth_required('session', 'token')
 def admin_approve_company(company_id):
     if not current_user.has_role('admin'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -450,7 +447,7 @@ def admin_approve_company(company_id):
 
 # TOGGLE BLACKLIST
 @app.route('/api/admin/users/<int:user_id>/blacklist', methods=['PUT'])
-@auth_required('session')
+@auth_required('session', 'token')
 def admin_toggle_blacklist(user_id):
     if not current_user.has_role('admin'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -467,7 +464,7 @@ def admin_toggle_blacklist(user_id):
 
 # GET STUDENTS
 @app.route('/api/admin/students', methods=['GET'])
-@auth_required('session')
+@auth_required('session', 'token')
 def admin_get_students():
     if not current_user.has_role('admin'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -499,7 +496,7 @@ def admin_get_students():
 
 # VERIFY STUDENT
 @app.route('/api/admin/students/<int:student_id>/verify', methods=['PUT'])
-@auth_required('session')
+@auth_required('session', 'token')
 def admin_verify_student(student_id):
     if not current_user.has_role('admin'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -524,7 +521,7 @@ def admin_verify_student(student_id):
 
 # GET DRIVES
 @app.route('/api/admin/drives', methods=['GET'])
-@auth_required('session')
+@auth_required('session', 'token')
 def admin_get_drives():
     if not current_user.has_role('admin'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -552,7 +549,7 @@ def admin_get_drives():
 
 # APPROVE DRIVE
 @app.route('/api/admin/drives/<int:drive_id>/approve', methods=['PUT'])
-@auth_required('session')
+@auth_required('session', 'token')
 def admin_approve_drive(drive_id):
     if not current_user.has_role('admin'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -580,7 +577,7 @@ def admin_approve_drive(drive_id):
 # ----------------- 1. COMPANY DASHBOARD -----------------
 
 @app.route('/api/dashboard/company', methods=['GET'])
-@auth_required('session')
+@auth_required('session', 'token')
 def company_dashboard_data():
     if not current_user.has_role('company'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -627,7 +624,7 @@ def company_dashboard_data():
 # ----------------- 2. MANAGE DRIVES -----------------
 
 @app.route('/api/company/drives', methods=['GET', 'POST'])
-@auth_required('session')
+@auth_required('session', 'token')
 def manage_company_drives():
     if not current_user.has_role('company'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -689,7 +686,7 @@ def manage_company_drives():
 
 # UPDATE DRIVE
 @app.route('/api/company/drives/<int:drive_id>', methods=['PUT'])
-@auth_required('session')
+@auth_required('session', 'token')
 def update_company_drive(drive_id):
     if not current_user.has_role('company'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -742,7 +739,7 @@ def update_company_drive(drive_id):
 
 # GET APPLICATIONS
 @app.route('/api/company/applications', methods=['GET'])
-@auth_required('session')
+@auth_required('session', 'token')
 def get_company_applications():
     if not current_user.has_role('company'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -779,7 +776,7 @@ def get_company_applications():
 
 # UPDATE APP STATUS
 @app.route('/api/company/applications/<int:app_id>', methods=['PUT'])
-@auth_required('session')
+@auth_required('session', 'token')
 def update_application_status(app_id):
     if not current_user.has_role('company'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -805,7 +802,7 @@ def update_application_status(app_id):
 
 # MANAGE PROFILE
 @app.route('/api/company/profile', methods=['GET', 'PUT'])
-@auth_required('session')
+@auth_required('session', 'token')
 def manage_company_profile():
     if not current_user.has_role('company'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -839,7 +836,7 @@ def manage_company_profile():
 
 # EXPORT CSV
 @app.route('/api/company/export-applicants', methods=['POST'])
-@auth_required('session')
+@auth_required('session', 'token')
 @email_verification_required
 def export_applicants():
     if not current_user.has_role('company'): 
@@ -863,7 +860,7 @@ def export_applicants():
 # ----------------- 1. STUDENT DASHBOARD -----------------
 
 @app.route('/api/dashboard/student', methods=['GET'])
-@auth_required('session')
+@auth_required('session', 'token')
 def student_dashboard_data():
     if not current_user.has_role('student'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -941,7 +938,7 @@ def student_dashboard_data():
 # ----------------- 2. STUDENT APPLICATIONS -----------------
 
 @app.route('/api/student/applications', methods=['GET'])
-@auth_required('session')
+@auth_required('session', 'token')
 def get_student_applications():
     # 1. Ensure the user is a student
     if not current_user.has_role('student'): 
@@ -983,7 +980,7 @@ def get_student_applications():
 # ----------------- 3. STUDENT DRIVES -----------------
 
 @app.route('/api/student/drives', methods=['GET'])
-@auth_required('session')
+@auth_required('session', 'token')
 def get_all_student_drives():
     if not current_user.has_role('student'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -1071,7 +1068,7 @@ def get_all_student_drives():
 
 # APPLY TO DRIVE
 @app.route('/api/student/apply/<int:drive_id>', methods=['POST'])
-@auth_required('session')
+@auth_required('session', 'token')
 def apply_to_drive(drive_id):
     if not current_user.has_role('student'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -1114,7 +1111,7 @@ def apply_to_drive(drive_id):
 
 # MANAGE PROFILE
 @app.route('/api/student/profile', methods=['GET', 'PUT', 'DELETE'])
-@auth_required('session')
+@auth_required('session', 'token')
 def manage_student_profile():
     if not current_user.has_role('student'): 
         return jsonify({"error": "Unauthorized"}), 403
@@ -1226,7 +1223,7 @@ def manage_student_profile():
 
 # EXPORT CSV
 @app.route('/api/student/export-applications', methods=['POST'])
-@auth_required('session')
+@auth_required('session', 'token')
 @email_verification_required
 def export_applications():
     if not current_user.has_role('student'): 
